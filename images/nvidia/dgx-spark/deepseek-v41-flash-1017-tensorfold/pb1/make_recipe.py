@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Write Petabridge's build recipe k2a-pb1 into an extracted upstream recipe tree (Petabridge).
+"""Write Petabridge's build recipe k2a-pb2 into an extracted upstream recipe tree (Petabridge).
 
-k2a-pb1 is upstream's k2a recipe with the files under overlay/ as extra overlays, each at its target path. It goes
+k2a-pb2 is upstream's k2a recipe with the files under overlay/ as extra overlays, each at its target path. It goes
 through upstream's own machinery unchanged: variants/patch.py applies and verifies the overlays, variants/build.py builds
-and runs the CPU checks, and launch.py compares BUILD.json with recipes/k2a-pb1.json at start. This script writes:
+and runs the CPU checks, and launch.py compares BUILD.json with recipes/k2a-pb2.json at start. This script writes:
 
   tensorfold/variants/objects/<sha256>.zig     each overlay file, named by its hash as upstream's objects are
-  tensorfold/variants/recipes/k2a-pb1.json     k2a.json plus those overlays, renamed, with its tree hash redone
-  tensorfold/profiles/1.2.5-pb1.json           profile 1.2.5 with build_variant k2a-pb1, for build.py install
+  tensorfold/variants/recipes/k2a-pb2.json     k2a.json plus those overlays, renamed, with its tree hash redone
+  tensorfold/profiles/1.2.5-pb2.json           profile 1.2.5 with build_variant k2a-pb2, for build.py install
 
 It refuses to run unless k2a.json is the pinned upstream file and each replaced file is still the exact file k2a
 would build (upstream's base file, or k2a's own overlay of it), so a new upstream commit cannot silently drop or
 misapply a patch. Each overlay file is the replaced file plus every change below that touches it.
 
 The changes:
+  1214 (Petabridge): model.zig requires checkpoint-local vision routing bias for TF29-1214.
+    server/{hf_text,model_text,prompt,ds1214}.zig implement DeepSeek's tokenize_prompt span rules with
+    template_1214.py. Other templates retain the original encoding path.
   unoffered tool calls (Petabridge; upstream report MiaAI-Lab/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks#67)
     server/tool_parse.zig, tool_parse_test.zig: a V4.1 DSML invoke naming a tool the request did not offer is a call
       under its written name (unlimited calls) instead of the reply's text; the upstream test updated, plus a mixed block
@@ -107,11 +110,13 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NAME = "k2a-pb1"
+NAME = "k2a-pb2"
 # recipes/k2a.json at upstream commit b4e476d6 (the hash the Dockerfile and selfcheck.py already pin).
 K2A_JSON_SHA256 = "600c83c88d72f22506facc7cc1883f8d9e4439268b7e1d198efdbcb4536de9bc"
 # target path (its file is overlay/<target path>) -> the sha256 k2a.json's source_files records for it: the file it replaces
 OVERLAYS = {
+    "zig/src/server/model_text.zig": "ac2ad73b942ae1c2363f3afde9fc0d0a73ab273643a184c698960d673bae11cc",
+    "zig/src/server/hf_text.zig": "f33ae4bec55cb268d254994cd26875a02dbc1b2ac274ede27cd2a8e20b515728",
     "zig/src/server/tool_parse.zig": "211918aed38ccbf5081f9427374d2a33c7e5b903a1481ebd8859950e8a3b5bb0",
     "zig/src/server/tool_parse_test.zig": "53e8a544a1604af7f01715148800af0cdcad09874c94f15123cd723fee0c0fa4",
     "zig/src/core/lane_host.zig": "63a04d2285d41d23de7179ba66fd1f9943618f78636c679307e4fb6d9d8c185d",
@@ -138,9 +143,10 @@ OVERLAYS = {
     "zig/src/server/metrics.zig": "ead6c8493fe0a705aba3bbf0d18cad7b5f75d81f77969913d686ec584fa8c212",
     "zig/src/server/status_routes.zig": "bc11bb724d33221c03d5e4df6ecbf9467fab76058395d4450637fa8c5b12d246",
 }
-# Files k2a-pb1 adds that upstream's tree does not have (their file is overlay/<target path>): each must be absent
+# Files k2a-pb2 adds that upstream's tree does not have (their file is overlay/<target path>): each must be absent
 # from k2a.json's source_files, so an upstream that starts shipping one makes this script stop instead of clobbering it.
 NEW_FILES = [
+    "zig/src/server/ds1214.zig",
     "zig/src/core/spill/format.zig",
     "zig/src/core/spill/fsio.zig",
     "zig/src/core/spill/mutants.zig",
@@ -189,7 +195,7 @@ def main():
         sys.exit(f"overlay/ and the lists disagree: unlisted {sorted(present - listed)}, missing {sorted(listed - present)}")
     for target, replaced_sha in OVERLAYS.items():
         if spec["source_files"].get(target) != replaced_sha:
-            sys.exit(f"{target} is no longer the file this patch was written against; rebase the k2a-pb1 patch")
+            sys.exit(f"{target} is no longer the file this patch was written against; rebase the k2a-pb2 patch")
         if target in spec["overlays"] and spec["overlays"][target]["sha256"] != replaced_sha:
             sys.exit(f"k2a's overlay of {target} is not the one this patch was written against")
         data = (HERE / "overlay" / target).read_bytes()
@@ -228,7 +234,7 @@ def main():
     if profile.get("build_variant") != "k2a":
         sys.exit("profile 1.2.5 no longer builds k2a; review make_recipe.py")
     profile["build_variant"] = NAME
-    (profiles / "1.2.5-pb1.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (profiles / "1.2.5-pb2.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({"recipe": NAME, "recipe_sha256": digest(out.encode()),
                       "source_tree_sha256": spec["source_tree_sha256"]}, indent=2))
 

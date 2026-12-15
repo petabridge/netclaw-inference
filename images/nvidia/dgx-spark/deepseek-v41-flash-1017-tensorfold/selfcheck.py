@@ -24,9 +24,9 @@ RECIPE = Path("/opt/ds41f/recipe")
 # sha256 of this exact file with BUILD.json's recipe_manifest_sha256.
 K2A_JSON_SHA256 = "600c83c88d72f22506facc7cc1883f8d9e4439268b7e1d198efdbcb4536de9bc"
 SOURCE_ARCHIVE_SHA256 = "8d4b2f808827fd247048082d122b8fab31b75e798b5ed86fd370103ef178469a"
-# Petabridge's recipe k2a-pb1 (pb1/make_recipe.py): k2a plus the pb1/ overlays. BUILD.json names it.
-PB1_JSON_SHA256 = "69eb2fa5ccc5eb1ee369c25c1bd1afab2da52f0b62967a446fe4e74038f0cc66"
-PB1_SOURCE_TREE_SHA256 = "3eb7f4e7846a8be5f6812c1df00c5d571905cfeb5d088f15e6e27947071939a3"
+# Petabridge's recipe k2a-pb2 (pb1/make_recipe.py): k2a plus the pb1/ overlays. BUILD.json names it.
+PB2_JSON_SHA256 = "6166630bae4fd07b45c47f9a5d436bbfaff13c52315aa7f4f36936f41487e9bd"
+PB2_SOURCE_TREE_SHA256 = "98a7a0d0577a46537b5f3b2930bd8b44e65e4961f98c8f05726302b4dbf4d6d7"
 
 NCCL_VERSION_CODE = 23007  # 2.30.7
 
@@ -84,10 +84,10 @@ def check_engine():
     binaries = ROOT / "bin-1.2.5"
     receipt = json.loads((binaries / "BUILD.json").read_bytes())
     check(receipt.get("schema") == "ds41f.native-build.v1", "BUILD.json schema")
-    check(receipt.get("recipe") == "k2a-pb1" and receipt.get("version") == "1.2.5", "BUILD.json recipe k2a-pb1, version 1.2.5")
+    check(receipt.get("recipe") == "k2a-pb2" and receipt.get("version") == "1.2.5", "BUILD.json recipe k2a-pb2, version 1.2.5")
     check(receipt.get("adaptive_learning") is True, "BUILD.json adaptive_learning")
-    check(receipt.get("recipe_manifest_sha256") == PB1_JSON_SHA256, "BUILD.json recipe_manifest_sha256")
-    check(receipt.get("source_tree_sha256") == PB1_SOURCE_TREE_SHA256, "BUILD.json source_tree_sha256")
+    check(receipt.get("recipe_manifest_sha256") == PB2_JSON_SHA256, "BUILD.json recipe_manifest_sha256")
+    check(receipt.get("source_tree_sha256") == PB2_SOURCE_TREE_SHA256, "BUILD.json source_tree_sha256")
     check(receipt.get("source_archive_sha256") == SOURCE_ARCHIVE_SHA256, "BUILD.json source_archive_sha256")
     check(receipt.get("model_requests") == 0, "BUILD.json model_requests == 0")
     check(set(receipt.get("binaries", {})) == {"tensorfold-native", "tf-dsv41-lanes"}, "BUILD.json binaries")
@@ -96,8 +96,12 @@ def check_engine():
         check(path.is_file() and sha256(path) == record["sha256"], f"{name} sha256 equals BUILD.json")
         ldd = subprocess.run(["ldd", str(path)], capture_output=True, text=True)
         check("not found" not in ldd.stdout, f"{name} resolves its shared libraries (ldd)")
+    check(sha256(RECIPE / "tensorfold/templates/1214.jinja") == "490f261004792dd81ae1bcc944e08cdd03bcfb3bdfaa329cad90758dabdc40c0", "1214 template")
+    check(sha256(Path("/opt/ds41f/export/rank0.keys")) == "eb4b06e874f8642da36384bcce0cd4681f4cbad37c1705766ed3c88ebb959dbb", "rank0.keys")
+    check(sha256(Path("/opt/ds41f/export/rank1.keys")) == "4628ea178bd2ed4fef0ca4adef6385fef3c083e76819924746e09f4a5a4b4b62", "rank1.keys")
+    check(sha256(Path("/opt/ds41f/export/rank2.keys")) == "047de1944e4562d499f6a4146788136d694a0861d562365a818ea9a2ed0b4206", "rank2.keys")
     check(sha256(RECIPE / "tensorfold/variants/recipes/k2a.json") == K2A_JSON_SHA256, "recipes/k2a.json sha256")
-    check(sha256(RECIPE / "tensorfold/variants/recipes/k2a-pb1.json") == PB1_JSON_SHA256, "recipes/k2a-pb1.json sha256")
+    check(sha256(RECIPE / "tensorfold/variants/recipes/k2a-pb2.json") == PB2_JSON_SHA256, "recipes/k2a-pb2.json sha256")
 
 
 def check_kit(full):

@@ -375,7 +375,10 @@ pub const Model = struct {
         } else if (c.engram_layers.slice().len > 0) return error.NoEngramTables;
 
         // a vision checkpoint's image routing bias (without it a prompt with images is refused; text runs as ever)
-        if (c.vision) {
+        if (c.vision and std.mem.eql(u8, std.fs.path.basename(o.model_dir), "TF29-1214")) {
+            // Never substitute the kit's 1017 routing bias for the 1214 checkpoint.
+            try m.loadVisionBias(try std.fs.path.join(a, &.{ o.model_dir, "gate_bias_vl.safetensors" }));
+        } else if (c.vision) {
             const path = o.vision_bias orelse try std.fs.path.join(a, &.{ o.kit_dir, "vision", "gate_bias_vl.safetensors" });
             m.loadVisionBias(path) catch |err| if (o.vision_bias != null or err != error.FileNotFound) return err;
         }
