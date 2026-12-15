@@ -13,6 +13,10 @@ Images:
 
 Changes:
 
+- **Prepare Flash 1214 on three Sparks** (`tensorfold-deepseek-v4-1-flash-1017-gb10`).
+  Recipe `k2a-pb2` adds the 1214 chat encoder, checkpoint-specific vision routing
+  bias and CPU export tools. It preserves the pinned K2a runtime and spill patches.
+
 - **Add a llama.cpp RDNA4 patched image for big-gpu (`llama-cpp-rocm-gfx1201-avx2-rdna-boosts`, experimental)**
   - Builds pinned upstream llama.cpp `6050b467c` (2026-10-25) on the
     **same ROCm 7.2.3 base digest** as the production image and applies the

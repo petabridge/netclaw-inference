@@ -17,11 +17,16 @@ pub const isTitle = messages_mod.isTitleRequest;
 
 /// ``render_prompt_ids``: messages normalized for this template, rendered, and a dangling ``<think>`` closed.
 pub fn renderIds(srv: *Server, cx: *Cx, messages: Value, tools: []const Value, thinking: bool, effort: ?[]const u8, generation: bool) errors.Refused![]const u32 {
+    return renderChat(srv, cx, messages, tools, thinking, effort, generation, false);
+}
+
+fn renderChat(srv: *Server, cx: *Cx, messages: Value, tools: []const Value, thinking: bool, effort: ?[]const u8, generation: bool, images: bool) errors.Refused![]const u32 {
     var normalized = try messages_mod.toolArguments(cx, try messages_mod.normalize(cx, messages, srv.late_system, srv.needs_user_after_tool));
     if (srv.ds41_tool_separator) normalized = try messages_mod.ds41ToolSeparator(cx, normalized);
     var problem: []const u8 = "";
     const options: model_text.RenderOptions = .{
         .tools = if (tools.len > 0) Value{ .array = @constCast(tools) } else null,
+        .images = images,
         .add_generation_prompt = generation,
         .enable_thinking = thinking,
         .reasoning_effort = if (thinking) effort else null,
@@ -53,8 +58,8 @@ pub fn prepare(srv: *Server, cx: *Cx, input: chat.Input, thinking: bool, effort:
         } },
         .ids => |ids| return .{ .ids = ids },
     };
-    const prompt = try renderIds(srv, cx, input.messages, input.tools, thinking, effort, true);
-    const history = try renderIds(srv, cx, input.messages, input.tools, thinking, effort, false);
+    const prompt = try renderChat(srv, cx, input.messages, input.tools, thinking, effort, true, input.images.len > 0);
+    const history = try renderChat(srv, cx, input.messages, input.tools, thinking, effort, false, input.images.len > 0);
     var history_len: usize = 0;
     if (history.len > 0 and history.len < prompt.len and std.mem.eql(u32, prompt[0..history.len], history)) history_len = history.len;
     if (history_len == 0 and prompt.len > 1 and std.mem.eql(u32, history, prompt)) history_len = prompt.len - 1; // a template with no generation suffix

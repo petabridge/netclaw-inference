@@ -1,18 +1,36 @@
-# DeepSeek V4.1 Flash 1017 on TensorFold, three DGX Sparks (candidate)
+# DeepSeek V4.1 Flash 1017 and 1214 on TensorFold, three DGX Sparks (candidate)
 
 Image id: `tensorfold-deepseek-v4-1-flash-1017-gb10`
 (`ghcr.io/petabridge/tensorfold-deepseek-v4-1-flash-1017-gb10`)
 
 > **Candidate, not yet GPU-qualified.** The build is enabled so a `sha-<commit>` candidate can be
-> pulled onto three DGX Sparks and tested. Nothing in this folder has been built or run yet. Upstream
+> pulled onto three DGX Sparks and tested. Upstream
 > says a local rebuild "still needs functional GPU qualification" and records its own qualification
 > against the binaries it built, not these. Do not promote until the [acceptance steps](#acceptance)
 > pass.
 
-A source build of [LakyFx/deepseek-v41-flash-exl3-tp3-spark](https://github.com/LakyFx/deepseek-v41-flash-exl3-tp3-spark)
+## Flash 1214
+
+The image keeps the existing registry name. Pin by digest and select `k2a-pb2`.
+For 1214 use a separate `weights/models/TF29-1214` on every rank, with
+`gate_bias_vl.safetensors` from that checkpoint and the image's
+`/opt/ds41f/recipe/tensorfold/templates/1214.jinja` as `chat_template.jinja`.
+Skip the 1017 head overlay. The image contains CPU export tools and rank keys
+under `/opt/ds41f/export/`. The lab repository pins both weight sources and
+supplies the TP3 profile and preparation job. Never share spill or rank files
+between post-trains. Roll back with the previous image, profile and cache together.
+
+The server follows [DeepSeek's 1214 tokenizer](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/1589ebaad349c28fa53ee02584ff0b48c1728522/encoding/encoding.py).
+Only the derived template enables span tracking. Template controls, images and
+assistant grounding markers keep their token ids. Literal text uses the plain
+tokenizer. U+FDD0 and U+FDD1 are reserved internally and refused in chat input.
+
+## Original 1017 setup
+
+A source build of [LakyFx/deepseek-v41-flash-exl3-tp3-tp4-spark](https://github.com/LakyFx/deepseek-v41-flash-exl3-tp3-tp4-spark)
 at tag `v1.2.5` (commit `b4e476d60f01fda564d760c5906ac1358390c728`), variant `1.2.5`, build recipe
-`k2a-pb1` (upstream's `k2a` plus Petabridge overlay files, see
-[Petabridge patches](#petabridge-patches-recipe-k2a-pb1)): the TensorFold Zig engine serving DeepSeek V4.1 Flash (`TF351-1017`) with tensor parallel 3, one
+`k2a-pb2` (upstream's `k2a` plus Petabridge overlay files, see
+[Petabridge patches](#petabridge-patches-recipe-k2a-pb2)): the TensorFold Zig engine serving DeepSeek V4.1 Flash (`TF351-1017`) with tensor parallel 3, one
 rank per Spark. Upstream ships no image for this path; its docs build and prepare on the host. This image
 does the host-side work once, in container stages, so a rank only needs the weights.
 
@@ -20,9 +38,9 @@ does the host-side work once, in container stages, so a rank only needs the weig
 
 | Path | What |
 | --- | --- |
-| `/srv/ds41f-tensorfold/bin-1.2.5/` | `tensorfold-native` (rank 0, HTTP server), `tf-dsv41-lanes` (ranks 1 and 2) and `BUILD.json`, from `build.py build --recipe k2a-pb1` and `build.py install --variant 1.2.5-pb1`. Every rank carries both binaries and the receipt: the launcher validates the receipt on each rank. |
+| `/srv/ds41f-tensorfold/bin-1.2.5/` | `tensorfold-native` (rank 0, HTTP server), `tf-dsv41-lanes` (ranks 1 and 2) and `BUILD.json`, from `build.py build --recipe k2a-pb2` and `build.py install --variant 1.2.5-pb2`. Every rank carries both binaries and the receipt: the launcher validates the receipt on each rank. |
 | `/srv/ds41f-tensorfold/kit/` | The extracted kernel kit (Triton AOT cubins, vision kit, token map) plus the four RoPE tables for the 10M-position pool (`rope-*.f32`, 5,121,245,184 bytes) and the rewritten `rope.json`. Identical on all ranks. |
-| `/opt/ds41f/recipe/` | The upstream files `launch.py` needs, with their relative paths: `tensorfold/launch.py`, `profiles/`, `variants/patch.py`, `variants/recipes/k2a.json`, Petabridge's `variants/recipes/k2a-pb1.json` (the recipe this image's `BUILD.json` names), `templates/`, `prepare_template.py`, `cluster.example.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md`. This is the `WORKDIR`. |
+| `/opt/ds41f/recipe/` | The upstream files `launch.py` needs, with their relative paths: `tensorfold/launch.py`, `profiles/`, `variants/patch.py`, `variants/recipes/k2a.json`, Petabridge's `variants/recipes/k2a-pb2.json` (the recipe this image's `BUILD.json` names), `templates/`, `prepare_template.py`, `cluster.example.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md`. This is the `WORKDIR`. |
 | `/usr/local/lib/libnccl.so.2` | NCCL 2.30.7, built from source for `sm_121`. The base image's NCCL 2.28.3 is removed. |
 | `/usr/local/cuda/lib64/libcublas.so.13`, `libcublasLt.so.13` | From the CUDA 13.0.3 runtime base. The engine dlopens both and the container toolkit does not inject them. |
 | `libibverbs.so.1`, the mlx5 provider | `libibverbs1` and `ibverbs-providers` from rdma-core 50.0 (Ubuntu 24.04). |
@@ -129,7 +147,7 @@ The RoPE tables and the engine binaries are already in the image; no host step i
   run a **4K-page** kernel, and upstream has no native-TensorFold data for it. The pool (7,000,000 tokens),
   12 streams, 48 round rows and 3 GiB prompt snapshots are upstream's configured capacity, not a stress
   result, even on its own host. Expect to lower the pool or snapshot size on first bring-up and watch
-  `MemAvailable`: copy `tensorfold/profiles/1.2.5.json` to a new profile name that sets `build_variant: "k2a-pb1"`
+  `MemAvailable`: copy `tensorfold/profiles/1.2.5.json` to a new profile name that sets `build_variant: "k2a-pb2"`
   (this image's `BUILD.json` names that recipe, so `k2a` fails the receipt check) and keeps
   `adaptive_learning: true` (the receipt check keys on those, not the name), or emit the same argv and
   environment from the controller. The pool must stay at least `alignUp(context + 50, 2048)` (403,456 at
@@ -144,16 +162,16 @@ Do these before any promotion:
 2. On each Spark: `uname -r`, `getconf PAGESIZE`, `nvidia-smi`, `ibv_devices`, `ibv_devinfo`, and the RoCE
    GID at the configured `gid_index` on every selected device.
 3. Start all three ranks with `--run`. The launcher must accept the receipt: it compares `BUILD.json` with
-   `tensorfold/variants/recipes/k2a-pb1.json` and the binaries' sha256.
+   `tensorfold/variants/recipes/k2a-pb2.json` and the binaries' sha256.
 4. All ranks connect within 1,800 s, `/health` reaches `warming=false`, `/v1/models` lists
    `deepseek-v4.1-flash`.
 5. Chat, MAX reasoning, a tool-call round trip, and an image request; then 12 concurrent short requests.
 6. Watch `MemAvailable` per rank during a long-context run.
 
-## Petabridge patches (recipe k2a-pb1)
+## Petabridge patches (recipe k2a-pb2)
 
-The image builds `k2a-pb1`, upstream's `k2a` plus overlay files from `pb1/overlay/`, each stored at its target path (the paths below are the targets). They go through upstream's own
-`patch.py` and `build.py` unchanged, so the launcher checks `k2a-pb1` the way it checks `k2a`.
+The image builds `k2a-pb2`, upstream's `k2a` plus overlay files from `pb1/overlay/`, each stored at its target path (the paths below are the targets). They go through upstream's own
+`patch.py` and `build.py` unchanged, so the launcher checks `k2a-pb2` the way it checks `k2a`.
 
 | Overlay | Change |
 | --- | --- |
@@ -180,12 +198,12 @@ The stale Engram read-ahead fix is Petabridge's too. MiaAI-Lab's 0005 made `fill
 
 Spill v2 (prompt states on each Spark's local NVMe, MiaAI-Lab's port of wojo's GLM-5.3-Flash work) is being ported in inert steps, each built and tested before the next; nothing writes to disk until a later step enables it through a profile. Step P2 adds the block store (`0013-core-spill-store`) verbatim as seven new files under `zig/src/core/spill/` (listed in `make_recipe.py`'s `NEW_FILES`, which must stay absent from upstream's tree), plus its export from `core/root.zig`. Its two simulated short O_DIRECT write tests skip their direct variant where Linux refuses an unaligned O_DIRECT `pwrite`. Step P3 adds the dsv41 host modules (MiaAI-Lab 0016 and 0019's rank wire v2: `fingerprint`, `rank_identity`, `rank_wire`, `spill_state`, and `parts` as a type dependency) as new files, compiled and tested but not called by the engine. World 3 is added to `rank_identity`'s rank split, and new tests cover three ranks. Step P4 adds 0016's model side to `model.zig`: the spill state layout (the small state is our snapshot less its drafter rings and prompt logits, which the replay and final chunk rebuild) and its self-check. Every rank prints one `spill layout: ok|MISMATCH ...` line at the end of model open, host arithmetic only while spill is off; it never fails the start. Step P5 hand-merges MiaAI-Lab's cache tier (0014) into k2a's `prompt_cache` and `lane_host`: the tier interface, durable lookup, restore parking and flush at stop. Salted requests never reach a tier, memory drops release rather than forget, and the `--learn` imprint and the tier never share a cut. Nothing binds a tier yet, so with no tier the prompt cache behaves as before. Step P6 wires spill into dsv41 on rank 0 and both followers (0016, 0019's spill half, 0020's exit 75 on a broken agreement; worlds 2 and 3): every KV-pool write bumps the tier's generations first, and with the tier on a pass resuming off the 2,048 grid cuts its first chunk at the next boundary, so its later points can go to disk. Complete, decoded, off-grid and picture points stay memory-only. With no spill flags the engine behaves as before. With TP3 each rank holds its own Engram shard folder, so the shard listing is a per-rank fingerprint field (engram_shard) and only the Engram revision and engram.json must agree across ranks.
 
-`pb1/make_recipe.py` runs in the `engine` stage and writes the overlay objects, `variants/recipes/k2a-pb1.json`
-(33 overlays: k2a has 27; the two `tool_parse` files, `fake.zig`, `model.zig`, `prompt.zig` and `lane_host_reuse_test.zig` are new targets, and `lane_host.zig`, `engine.zig`, `stream.zig`, `dsv41/lanes.zig`, `engine_api.zig` and `chat.zig` replace k2a's own overlays of those files) and `profiles/1.2.5-pb1.json` (profile 1.2.5 with `build_variant: "k2a-pb1"`,
+`pb1/make_recipe.py` runs in the `engine` stage and writes the overlay objects, `variants/recipes/k2a-pb2.json`
+(64 objects after combining the overlays) and `profiles/1.2.5-pb2.json` (profile 1.2.5 with `build_variant: "k2a-pb2"`,
 used only by `build.py install`). It refuses to run unless `k2a.json` is the pinned upstream file (`600c83c8...`)
 and each replaced file is still the one it was written against (upstream's base, or k2a's own overlay), so a new upstream commit cannot silently
-drop or misapply a patch. The Dockerfile asserts the written recipe file hashes to `69eb2fa5...`. The image
-carries both `recipes/k2a.json` and `recipes/k2a-pb1.json`.
+drop or misapply a patch. The Dockerfile asserts the written recipe file hashes to `6166630b...`. The image
+carries both `recipes/k2a.json` and `recipes/k2a-pb2.json`.
 
 Upstream report: [MiaAI-Lab/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks#67](https://github.com/MiaAI-Lab/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks/issues/67).
 
@@ -203,7 +221,7 @@ To drop the patch once upstream fixes it: bump the pinned upstream commit, remov
 | `nccl` | `nvcr.io/nvidia/cuda:13.0.3-devel-ubuntu24.04@sha256:2396393d...` (arm64) | Builds NCCL `v2.30.7-1` (tarball pinned by sha256) with `NVCC_GENCODE="-gencode=arch=compute_121,code=sm_121"`, as upstream's `build/Dockerfile` L18-L19; asserts version code 23007. |
 | `runtime-base`, `tools` | `nvcr.io/nvidia/cuda:13.0.3-runtime-ubuntu24.04@sha256:760753ab...` (arm64) | Pinned `python3`; `git`, `xz-utils`, `python3-venv`. |
 | `recipe` | `tools` | Fetches the upstream commit (asserts `git rev-parse HEAD`), runs `tensorfold/extract.py --out /build/ds41f`. |
-| `engine` | `recipe` | Zig 0.17.0 (sha256-pinned), `pb1/make_recipe.py` writes recipe `k2a-pb1`, then `build.py build --recipe k2a-pb1` and `build.py install --variant 1.2.5-pb1`. |
+| `engine` | `recipe` | Zig 0.17.0 (sha256-pinned), `pb1/make_recipe.py` writes recipe `k2a-pb2`, then `build.py build --recipe k2a-pb2` and `build.py install --variant 1.2.5-pb2`. |
 | `ropetools` | `tools` | Hash-locked CPU PyTorch 2.13.0 and numpy (`requirements-rope.txt`). |
 | `final` | `runtime-base` | Installs libibverbs, swaps NCCL, copies the engine, kit and launcher files, generates and verifies the RoPE tables, runs `selfcheck.py --full` and `python3 -m tensorfold.launch --help`. |
 
@@ -211,7 +229,7 @@ Deviations from the upstream procedure:
 
 | Change | Why |
 | --- | --- |
-| Builds recipe `k2a-pb1`, not upstream's `k2a`; `pb1/make_recipe.py` writes it in the `engine` stage | `k2a-pb1` is `k2a` plus overlays that fix an unoffered-tool-call bug, add an opt-in prefill interleave and add an image prompt cache; everything else in `k2a` is unchanged. See [Petabridge patches](#petabridge-patches-recipe-k2a-pb1). |
+| Builds recipe `k2a-pb2`, not upstream's `k2a`; `pb1/make_recipe.py` writes it in the `engine` stage | `k2a-pb2` is `k2a` plus overlays that fix an unoffered-tool-call bug, add an opt-in prefill interleave and add an image prompt cache; everything else in `k2a` is unchanged. See [Petabridge patches](#petabridge-patches-recipe-k2a-pb2). |
 | `make_rope.py` runs in the `final` stage against the copied kit, with the venv and the upstream scripts mounted from other stages | The 5.12 GB of tables is written once, into one layer, instead of being copied between stages (a second copy would put about 5 GB more in the builder's cache). The script reads only `kit/models/TF351/config.json` and writes the four tables and `rope.json`, so the result is the same; the tables are checked against `rope-hashes.json` by the script and again afterwards. |
 | `extract.py` runs once in `recipe`, not inside the engine stage | `build.py` patches only `source/`; the engine and RoPE steps read `kit/` and `reference/` unchanged. |
 | The recipe file is asserted to hash to `600c83c8...`, not `ed9c269a...` | `ed9c269a...` is the earlier file measured as `1.2.4k2a`. The blob at `v1.2.5` hashes to `600c83c8...` and is what `BUILD.json` binds. See `dependency.lock.json`. |
