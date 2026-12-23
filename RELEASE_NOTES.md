@@ -13,6 +13,10 @@ Images:
 
 Changes:
 
+- **Stage the TensorFold TP3 1.3.0 source port** for Flash 1214. The offline
+  review tooling verifies the combined source and kernel kit for ARM64
+  compilation. The published image and launch profile remain unchanged.
+
 - **Prepare Flash 1214 on three Sparks** (`tensorfold-deepseek-v4-1-flash-1017-gb10`).
   Recipe `k2a-pb2` adds the 1214 chat encoder, checkpoint-specific vision routing
   bias and CPU export tools. It preserves the pinned K2a runtime and spill patches.
