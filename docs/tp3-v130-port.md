@@ -38,22 +38,23 @@ Both recipes share the frozen source archive and the original k2a manifest.
 The tool pins both recipe manifests, the profile and the native payload
 manifest. It verifies the source archive and each source file it reads.
 It uses Git to merge v130 and our pb2 edits against their common k2a file.
-The only manual resolution here preserves both independent exports in
-`core/root.zig`. Any change to that conflict requires review.
+Two reviewed resolutions preserve the independent exports in `core/root.zig`
+and the 1214 prompt path in `server/prompt.zig`. The latter keeps the pb2
+image key, v130 history mapping and its span tests. An input change to either
+resolution requires a new review.
 
 Of 47 targets, 20 are new, 15 have unchanged bases, three merge cleanly and
-one has the reviewed resolution. Eight files still require attention.
+two have reviewed resolutions. Seven files still require attention.
 
 | File under zig/src | Conflicts | Review |
 | --- | ---: | --- |
-| core/lane_host.zig | 5 | Preserve decode interleave and parked restores. |
+| core/lane_host.zig | 5 | Reconcile the pb2 image key with v130 image_key before tests. Preserve interleave and parked restores. |
 | core/prompt_cache.zig | 5 | Reconcile live retention and disk tier admission. |
 | families/dsv41/lanes.zig | 14 | Check image resume, prefill boundaries and worker frames. |
 | families/dsv41/model.zig | 3 | Check graph retirement, read-ahead joins and spill layout. |
 | families/dsv41/link.zig | 2 | Keep bounded peer reads and partial-frame tests. |
 | families/dsv41/lanes_main.zig | 1 | Check rank flags and environment handling. |
 | families/dsv41/native.zig | 1 | Reconcile snapshot hooks and replay. |
-| server/prompt.zig | 2 | Combine 1214 span handling with image key and history accounting. |
 
 Before any candidate build, resolve all files and pin a new recipe and kernel
 inputs. Run the Zig CPU tests and compare 1214 token IDs, tool calls and

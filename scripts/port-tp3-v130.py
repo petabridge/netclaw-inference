@@ -71,6 +71,27 @@ def merge(current, base, downstream):
         return result.stdout, result.returncode
 
 
+def resolve_prompt(current, downstream):
+    # Guard both complete inputs and the exact source reviewed for the 1214 port.
+    checked(current, "5f4fdfccbdecfe93d05367c7b43662a386e939b741f9859cfadd419ea376e3e1", "v130 prompt.zig")
+    checked(downstream, "9ba9beda814cc7f58f7a88eb2fb2db8e7300c0cac28d6b747c0df3eb2d8ea2ba", "pb2 prompt.zig")
+    v = current.splitlines(keepends=True)
+    p = downstream.splitlines(keepends=True)
+    lines = [
+        *p[:67],        # 1214 render options and history
+        *v[62:64],      # expand positions after image preparation
+        *p[68:84],      # image cache opt-out and pictureId
+        *v[69:109],     # expandedLen, its tests and the spans signature
+        *p[92:94],      # key and placement buffers
+        *v[110:113],    # no second history-length calculation
+        *p[99:117],     # key per text token or image payload position
+        b"    return .{ .ids = out.items, .images = placed.items, .key = key.items };\n",
+        *v[127:],
+    ]
+    return checked(b"".join(lines), "667f240994d5bcb51260548dc4b038f1df61c371b285b2edcb2cb4c321dbb6e7",
+                   "resolved prompt.zig")
+
+
 def resolve_root(data):
     # v130 and pb2 export independent modules at the same insertion point.
     checked(data, "ed15f3db104ec4ec4f078a164c082209ebf56675943d7b9376d8732434ac39ef", "core/root.zig merge")
@@ -102,7 +123,10 @@ def port(tf, out):
                 checked(base, pb.OVERLAYS[name], name)
                 current = source(variants, stream, new, name)
                 status = "unchanged-base"
-                if current != base:
+                if name == "zig/src/server/prompt.zig":
+                    data = resolve_prompt(current, data)
+                    status = "resolved"
+                elif current != base:
                     data, conflicts = merge(current, base, data)
                     status = "conflict" if conflicts else "merged"
                     if conflicts and name == "zig/src/core/root.zig":

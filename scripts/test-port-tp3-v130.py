@@ -23,7 +23,7 @@ class PortTest(unittest.TestCase):
             self.assertEqual(2, result.returncode, result.stderr)
             files = json.loads((out / "report.json").read_bytes())["files"]
             self.assertEqual(47, len(files))
-            self.assertEqual(8, sum(item["status"] == "conflict" for item in files.values()))
+            self.assertEqual(7, sum(item["status"] == "conflict" for item in files.values()))
             for name, item in files.items():
                 folder = "conflicts" if item["conflicts"] else "overlay"
                 data = (out / folder / name).read_bytes()
@@ -32,6 +32,12 @@ class PortTest(unittest.TestCase):
             self.assertIn("pub const checkpoint_plan =", root)
             self.assertIn("pub const spill =", root)
             self.assertIn("_ = spill;", root)
+            prompt = (out / "overlay/zig/src/server/prompt.zig").read_text()
+            self.assertIn("const prompt = try renderChat(", prompt)
+            self.assertIn("test \"expandedLen maps placeholder positions", prompt)
+            self.assertIn(".key = key.items", prompt)
+            self.assertIn("TF_DS_IMAGE_CACHE", prompt)
+            self.assertNotIn(">>>>>>> pb2", prompt)
             self.assertEqual(1, self.run_port(CHECKOUT, out).returncode)
 
     def test_wrong_input_stops_before_output(self):
