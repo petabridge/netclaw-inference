@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "base_images": {
+    "builder": "nvcr.io/nvidia/cuda:13.0.3-runtime-ubuntu24.04@sha256:760753ab2971b5c4b5ba8e055334e3c1126c3d88597fc702623eae402257e737",
+    "runtime": "ghcr.io/petabridge/tensorfold-deepseek-v4-1-flash-1017-gb10@sha256:913ee5502ac82c71ee1e280d5e27cde5e50c0b62564a88477295d1223f755ce1"
+  },
+  "runtime_index_sha256": "dd11a776efc7e010ea69243abcf21bb6e0f842a9da224742ac49c5614bd26b79",
+  "runtime_lock": "../deepseek-v41-flash-1017-tensorfold/dependency.lock.json",
+  "ubuntu_snapshot": "20261024T000000Z",
+  "zig_version": "0.17.0",
+  "zig_aarch64_sha256": "9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8",
+  "upstream_commit": "cede58cb9607f80edc945678387d8f87ae6221db",
+  "upstream_manifest_sha256": "c1e8200c58fe8095e2aac799a8dd95ac58f5e1609cf9072c7197a67e9c95f354",
+  "source_archive_sha256": "8d4b2f808827fd247048082d122b8fab31b75e798b5ed86fd370103ef178469a",
+  "kernel_archive_sha256": "3e94bac39a953165b05930fc9ef91c905f6238e92640fab3dd984973d761f341",
+  "prefill_assets_sha256": "d55bb73820acf04814cc0c1787b5d0d3c258beecc029076c0a02eeb7a62aff16",
+  "source_tree_sha256": "102cc1b750700955159739db4bedeaa97abd5d0278c13c9bb5a394a13722f4e3",
+  "recipe_manifest_sha256": "60d53023f11d6ba1b8dc4f693ff3669ae08c84508db2d0de61e9d0594782ebe0",
+  "payload_manifest_sha256": "a43d14f134b21854ed18e1f5c2ab46c44fe156fa3660003669c5880b0a036413",
+  "payload_archive_sha256": "01030222e8cb28dced3e47b3d1dcfd8552010a1e626cd86af5bc474ce498c377",
+  "midm_sha256": "86fc60fc849de1a293c7f7e76a3140416eba54944aa72eaaaa58f485681d51f7"
+}

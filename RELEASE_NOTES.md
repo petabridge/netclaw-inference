@@ -7,11 +7,17 @@ images. Every release section lists the image ids affected by that release.
 
 Images:
 
+- `tensorfold-deepseek-v4-1-flash-1214-v130-gb10` (disabled pending qualification)
 - `llama-cpp-rocm-gfx1201-avx2-rdna-boosts` (experimental; not promotable until GPU qualification passes)
 - `tensorfold-deepseek-v4-1-flash-1017-gb10` (candidate; not promotable until GPU qualification passes)
 - `tensorfold-qwen3-8-flash-gb10` (candidate; not promotable until GPU qualification passes)
 
 Changes:
+
+- **Package Flash 1214 for isolated TP3 checks** (`tensorfold-deepseek-v4-1-flash-1214-v130-gb10`).
+  The disabled ARM64 recipe stages the 1.3.0 prefill kernels, builds the
+  adapted native engine and verifies all three launch commands offline.
+  It inherits the existing CUDA, RDMA and 1214 assets by digest.
 
 - **Stage the TensorFold TP3 1.3.0 source port** for Flash 1214. The offline
   review tooling verifies the combined source and kernel kit for ARM64

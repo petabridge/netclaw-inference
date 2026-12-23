@@ -1,7 +1,8 @@
 # DeepSeek Flash TP3 1.3.0 source port
 
-This is a review workspace for the Flash 1214 port. The image, build recipe,
-launch profile and release pipeline stay on k2a-pb2. Do not deploy the output.
+The [disabled candidate image](../images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/README.md)
+uses this port with a separate recipe and 1214 launch profile. The active
+image and release pipeline stay on k2a-pb2. Do not deploy the review output.
 
 Use Python 3.10+ and Git. From this repository, create a separate input checkout
 and choose a fresh output directory. The script reads local files only.
@@ -93,9 +94,9 @@ their distinct `shape[2] / 8` values. The 1214 rank-0 audit covered 12 shapes,
 
 ## Remaining release work
 
-Integrate the verified source and kernel set into a separate image recipe,
-pin the 1214 launch profile and update the image self-checks. Preserve the
-current image for rollback. Compare 1214 token IDs, tool calls and image
+After review on master, build the candidate on ARM64 and verify the complete
+image. Preserve the current image for rollback. Compare 1214 token IDs,
+tool calls and image
 responses. Check all ranks for spill agreement, resume and cancellation.
 Measure cold and cached prefill, decode during long prompts and memory headroom
 on the same three Sparks. No accelerator results exist for this port.
