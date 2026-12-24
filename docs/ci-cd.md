@@ -5,6 +5,15 @@
 All workflows use GitHub-hosted runners. The public repository has no access to
 Petabridge self-hosted runners, private registries, or private networks.
 
+## Flash 1214 hardware preparation
+
+Run **Verify Flash 1214 ARM64 image** manually on `master` for the local-only
+check described in the [image runbook](../images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/README.md).
+The ARM64 runner builds from merged source and checks the installed binaries,
+kernel inventory and three-rank launcher with networking disabled at runtime.
+The job has read-only access and discards its local image with the runner.
+It cannot publish, qualify a GPU deployment or change the image manifest.
+
 ## Candidate build
 
 Run **Build inference image candidate** from the Actions tab on `master` and

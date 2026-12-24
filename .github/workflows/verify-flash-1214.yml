@@ -1,0 +1,48 @@
+name: Verify Flash 1214 ARM64 image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-flash-1214
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - name: Check out merged source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check input and runner
+        run: |
+          test "$(uname -m)" = aarch64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ./scripts/validate-repository.sh
+          df -h .
+          free -h
+
+      - name: Set up pinned BuildKit
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        with:
+          driver: docker-container
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec
+
+      - name: Build locally and check the non-serving image
+        run: |
+          image="tp3-local:sha-${GITHUB_SHA:0:12}"
+          docker buildx build --platform linux/arm64 --load --progress plain \
+            --tag "$image" -f images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/Dockerfile .
+          test "$(docker image inspect "$image" --format '{{.Architecture}}')" = arm64
+          docker run --rm --network none "$image"
+          docker run --rm --network none "$image" python3 -B /opt/ds41f/check-tp3-launch.py \
+            --check /opt/ds41f/recipe/tensorfold --runtime /srv/ds41f-tensorfold
+          docker image inspect "$image" --format '{{.Id}} {{.Size}}'
+          df -h .
