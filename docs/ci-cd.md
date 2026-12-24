@@ -12,7 +12,9 @@ check described in the [image runbook](../images/nvidia/dgx-spark/deepseek-v41-f
 The ARM64 runner builds from merged source and checks the installed binaries,
 kernel inventory and three-rank launcher with networking disabled at runtime.
 The job has read-only access and discards its local image with the runner.
-It cannot publish, qualify a GPU deployment or change the image manifest.
+Select the separate [qualification image option](tp3-qualification-image.md) only
+when a digest is needed for a three-rank hardware test. This option uses a
+protected publishing job and leaves the standard build and promotion disabled.
 
 ## Candidate build
 

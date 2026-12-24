@@ -4,7 +4,8 @@
 Run with --install TENSORFOLD_DIR --runtime RUNTIME_ROOT in a fresh candidate layer.
 Use --check TENSORFOLD_DIR --runtime RUNTIME_ROOT to repeat the read-only checks.
 No weights, GPU driver, sockets or server processes are needed. The existing launcher
-retains its own qualification and receipt gates. Never mark a smoke test as passed here.
+retains its receipt and model checks. Only an explicit loopback test configuration
+can run the candidate. Never mark a smoke test as passed here.
 """
 import argparse
 import hashlib
@@ -14,7 +15,7 @@ import sys
 import tempfile
 
 VARIANT = "pb-1214-v130-p3m-pc3"
-ADAPTED = "3b9679306672d958c678c926cdf6cf5f4e1a4fc73a731b5a8208963df10fd5fc"
+ADAPTED = "9ca730435d754da5e2c25296b13cc3de8dbfa91f26ff027fe602c61fd052183e"
 BASE = "8b59eb300bae1248d94eba827ad40de213858ec13d6c0fa2ac7d4a64ccc94081"
 PATCH = "3531cca6b13592f7c2b4ebe8abf23e00f39ad49acbff1c2f7f2c2855ca44edd1"
 PROFILE = "e47624c8db72db54a1d6f0c8ec808c7e16af74a7480f820fc4ffe3d12e871206"
@@ -37,6 +38,17 @@ HOOK = b"""    if variant == 'pb-1214-v130-p3m-pc3':
 """
 
 
+# Explicit opt-in in the rank topology, never a process-wide environment switch.
+GATE = b"        if not profile['qualified_pool'] and not profile.get('serving_smoke_qualified'):\n"
+QUALIFICATION = b"""        if 'qualification_only' in config:
+            if (variant != 'pb-1214-v130-p3m-pc3' or config['qualification_only'] != variant
+                    or benchmark or config.get('api_host') != '127.0.0.1'
+                    or str(config.get('api_port')) != '18000' or str(config.get('master_port')) != '39551'):
+                raise ValueError('Unsafe TP3 qualification topology')
+        elif not profile['qualified_pool'] and not profile.get('serving_smoke_qualified'):
+"""
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -51,10 +63,38 @@ def checked(path, digest):
 def adapt(raw):
     marker = b"    if validate_files:\n"
     require(raw.count(marker) == 1, "launcher validation hook changed")
-    return raw.replace(marker, HOOK + marker)
+    require(raw.count(GATE) == 1, "launcher qualification gate changed")
+    return raw.replace(marker, HOOK + marker).replace(GATE, QUALIFICATION)
 
 
-def simulate(tf, root, *, verify_receipt=False):
+def check_qualification(launcher, config, rank):
+    isolated = dict(config, qualification_only=VARIANT, api_port=18000, master_port=39551)
+    for override in [dict(api_host="0.0.0.0"), dict(api_port=8000), dict(master_port=29551),
+                     dict(qualification_only=True), dict(qualification_only="other")]:
+        try:
+            launcher.command({**isolated, **override}, VARIANT, rank, validate_files=True)
+        except ValueError as exc:
+            if str(exc) != "Unsafe TP3 qualification topology":
+                raise
+        else:
+            raise ValueError("unsafe topology accepted")
+    # Even an explicit qualification must reach the original model checks.
+    # This build-only fixture never has model data mounted.
+    try:
+        launcher.command(isolated, VARIANT, rank, validate_files=True)
+    except FileNotFoundError as exc:
+        root = Path(config["ranks"][rank]["root"])
+        require(exc.args == (root / "weights/models/TF29-1214/config.json",), "unexpected missing file")
+    else:
+        raise ValueError("qualification accepted absent weights")
+    argv, env = launcher.command(isolated, VARIANT, rank)
+    require(env["TF_TP_PORT"] == "39551", "wrong qualification rendezvous port")
+    if rank == 0:
+        require(argv[argv.index("--host") + 1] == "127.0.0.1" and argv[argv.index("--port") + 1] == "18000",
+                "wrong qualification endpoint")
+
+
+def simulate(tf, root, *, verify_receipt=False, building=False):
     spec = importlib.util.spec_from_file_location("launch", tf / "launch.py")
     launcher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(launcher)
@@ -76,6 +116,8 @@ def simulate(tf, root, *, verify_receipt=False):
                     raise
             else:
                 raise ValueError("unqualified candidate unexpectedly passed the serving gate")
+        if building:
+            check_qualification(launcher, config, i)
         argv, env = launcher.command(config, VARIANT, i)
         binary = "tf-dsv41-lanes" if i else "tensorfold-native"
         require(argv[0] == str(root / "bin-1.3.0-pb" / binary), "wrong executable")
@@ -129,7 +171,7 @@ def main():
     checked(profile, PROFILE)
     require(checked(path, ADAPTED).count(HOOK) == 1, "candidate hook mismatch")
     sys.path.insert(0, str(tf.parent))
-    simulate(tf, root, verify_receipt=True)
+    simulate(tf, root, verify_receipt=True, building=bool(args.install))
     print("TP3 candidate launcher validated for all ranks. No accelerator qualification.")
 
 
