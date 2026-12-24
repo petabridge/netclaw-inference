@@ -14,6 +14,10 @@ Images:
 
 Changes:
 
+- **Allow loopback GPU qualification** (`tensorfold-deepseek-v4-1-flash-1214-v130-gb10`).
+  A dedicated topology selects the candidate on isolated ports. Normal serving
+  remains disabled and the existing model and binary checks still apply.
+
 - **Package Flash 1214 for isolated TP3 checks** (`tensorfold-deepseek-v4-1-flash-1214-v130-gb10`).
   The disabled ARM64 recipe stages the 1.3.0 prefill kernels, builds the
   adapted native engine and verifies all three launch commands offline.

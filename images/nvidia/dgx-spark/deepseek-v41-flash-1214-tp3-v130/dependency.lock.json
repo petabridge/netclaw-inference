@@ -4,6 +4,7 @@
     "builder": "nvcr.io/nvidia/cuda:13.0.3-runtime-ubuntu24.04@sha256:760753ab2971b5c4b5ba8e055334e3c1126c3d88597fc702623eae402257e737",
     "runtime": "ghcr.io/petabridge/tensorfold-deepseek-v4-1-flash-1017-gb10@sha256:913ee5502ac82c71ee1e280d5e27cde5e50c0b62564a88477295d1223f755ce1"
   },
+  "qualification_launcher_sha256": "9ca730435d754da5e2c25296b13cc3de8dbfa91f26ff027fe602c61fd052183e",
   "runtime_index_sha256": "dd11a776efc7e010ea69243abcf21bb6e0f842a9da224742ac49c5614bd26b79",
   "runtime_lock": "../deepseek-v41-flash-1017-tensorfold/dependency.lock.json",
   "ubuntu_snapshot": "20261024T000000Z",

@@ -26,6 +26,7 @@ def check(root, libraries):
     docs = root / "usr/share/doc/ds41f-tp3-v130"
     binaries = runtime / "bin-1.3.0-pb"
     recipe = root / "opt/ds41f/recipe/tensorfold/variants/recipes/v130-pb-1214.json"
+    verify(root / "opt/ds41f/recipe/tensorfold/launch.py", PINS["qualification_launcher_sha256"])
     spec = json.loads(verify(recipe, PINS["recipe_manifest_sha256"]))
     receipt = json.loads((binaries / "BUILD.json").read_bytes())
     expected = {

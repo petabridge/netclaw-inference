@@ -45,9 +45,39 @@ docker run --rm --network none "$image" python3 -B /opt/ds41f/check-tp3-launch.p
   --check /opt/ds41f/recipe/tensorfold --runtime /srv/ds41f-tensorfold
 ```
 
-The launch profile deliberately refuses serving pending qualification. Keep
-all three ranks on one image digest and an isolated cache generation during
-hardware tests. Compare 1214 tokenization, tool calls, image history, cancellation,
+## Isolated GPU qualification
+
+Use the [manual candidate workflow](../../../../docs/tp3-qualification-image.md)
+from master. Keep all three ranks on one image digest. Drain the serving ranks
+before starting this test. Use verified rank caches, an isolated writable spill
+generation and the standard switchless wrapper. Set these four top-level keys
+in a separate copy of the three-rank topology on all nodes.
+
+```json
+{
+  "qualification_only": "pb-1214-v130-p3m-pc3",
+  "api_host": "127.0.0.1",
+  "api_port": 18000,
+  "master_port": 39551
+}
+```
+
+In each test container use the mounted lab wrapper and topology. Supply
+`RANK` as 0, 1 or 2. Omit `--run` to inspect arguments without executing.
+
+```bash
+python3 -B /run/qualification/launch-switchless.py \
+  --config /run/qualification/cluster.json \
+  --variant pb-1214-v130-p3m-pc3 --rank "${RANK:?}" --run
+```
+
+Only the head's loopback interface serves the test API. The worker rendezvous
+still requires connectivity between the ranks. The candidate rejects normal
+serving, benchmark control, other ports and public API binds. This opt-in
+retains the receipt, executable, topology, RoPE, model, template, Engram and
+rank cache checks. It leaves both qualification flags false.
+
+Compare 1214 tokenization, tool calls, image history, cancellation,
 disk restore and memory headroom before measuring cached and cold prefill,
 decode under concurrent long prompts, and end-to-end throughput. Refer to
 the [port notes](../../../../docs/tp3-v130-port.md) for the wire and block-size

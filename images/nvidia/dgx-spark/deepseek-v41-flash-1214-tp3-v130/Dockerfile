@@ -53,8 +53,8 @@ COPY --from=build /stage/source/LICENSES/ /usr/share/doc/ds41f-tp3-v130/source/L
 COPY images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/check.py images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/dependency.lock.json /opt/ds41f/v130/
 COPY scripts/check-tp3-launch.py scripts/check-tp3-launch-profile.json /opt/ds41f/
 RUN --network=none python3 /opt/ds41f/selfcheck.py --full \
-    && python3 /opt/ds41f/v130/check.py \
-    && python3 -B /opt/ds41f/check-tp3-launch.py --install /opt/ds41f/recipe/tensorfold --runtime /srv/ds41f-tensorfold
+    && python3 -B /opt/ds41f/check-tp3-launch.py --install /opt/ds41f/recipe/tensorfold --runtime /srv/ds41f-tensorfold \
+    && python3 /opt/ds41f/v130/check.py
 LABEL org.opencontainers.image.version="1.3.0-pb" \
       org.opencontainers.image.revision="" \
       io.petabridge.upstream.recipe.commit="cede58cb9607f80edc945678387d8f87ae6221db" \
