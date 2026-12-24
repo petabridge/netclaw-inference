@@ -1,0 +1,50 @@
+name: Check Flash 1214
+description: Build and test a local ARM64 image without registry credentials
+inputs:
+  export_oci:
+    description: Keep an attested OCI layout for the publishing job
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Check input and runner
+      shell: bash
+      run: |
+        test "$(uname -m)" = aarch64
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        ./scripts/validate-repository.sh
+        df -h .
+        free -h
+
+    - name: Set up pinned BuildKit
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      with:
+        driver: docker-container
+        driver-opts: image=moby/buildkit:buildx-stable-1@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec
+
+    - name: Build locally and check the non-serving image
+      shell: bash
+      env:
+        EXPORT_OCI: ${{ inputs.export_oci }}
+      run: |
+        directory=images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130
+        image="tp3-local:sha-${GITHUB_SHA:0:12}"
+        args=(--platform linux/arm64 --progress plain --tag "$image" -f "$directory/Dockerfile")
+        if [[ "$EXPORT_OCI" == true ]]; then
+          jq -e '.build_enabled == false and .platform == "linux/arm64" and
+            .registry_repository == "petabridge/tensorfold-deepseek-v4-1-flash-1214-v130-gb10"' "$directory/image.json"
+          docker buildx build "${args[@]}" \
+            --label org.opencontainers.image.source=https://github.com/petabridge/netclaw-inference \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --sbom=true --provenance=mode=max --metadata-file "$RUNNER_TEMP/build-metadata.json" \
+            --output "type=oci,dest=$RUNNER_TEMP/flash,tar=false" .
+          skopeo copy "oci:$RUNNER_TEMP/flash" "docker-daemon:$image"
+        else
+          docker buildx build "${args[@]}" --load .
+        fi
+        test "$(docker image inspect "$image" --format '{{.Architecture}}')" = arm64
+        docker run --rm --network none "$image"
+        docker run --rm --network none "$image" python3 -B /opt/ds41f/check-tp3-launch.py \
+          --check /opt/ds41f/recipe/tensorfold --runtime /srv/ds41f-tensorfold
+        docker image inspect "$image" --format '{{.Id}} {{.Size}}'
+        df -h .

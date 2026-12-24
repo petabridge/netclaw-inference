@@ -24,6 +24,9 @@ jobs:
       - name: Validate manifests, paths, pins, and shell syntax
         run: ./scripts/validate-repository.sh
 
+      - name: Test Flash 1214 publication guards offline
+        run: bash .github/tests/flash-1214.sh
+
       - name: Require release notes for build-affecting changes
         if: github.event_name == 'pull_request'
         env:
@@ -36,7 +39,7 @@ jobs:
             -v "$PWD:/repo:ro" \
             -w /repo \
             koalaman/shellcheck:v0.10.0@sha256:2097951f02e735b613f4a34de20c40f937a6c8f18ecb170612c88c34517221fb \
-            scripts/*.sh
+            scripts/*.sh .github/actions/flash-1214/publish.sh .github/tests/flash-1214.sh
 
       - name: Validate GitHub Actions workflows
         run: |

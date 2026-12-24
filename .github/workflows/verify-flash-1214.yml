@@ -1,7 +1,14 @@
 name: Verify Flash 1214 ARM64 image
+run-name: Flash 1214 at ${{ github.sha }} (publish candidate = ${{ inputs.publish_candidate }})
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_candidate:
+        description: Publish the checked SHA candidate to GHCR for hardware qualification
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,37 +19,51 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' && !inputs.publish_candidate
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
-      - name: Check out merged source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: ./.github/actions/flash-1214
 
-      - name: Check input and runner
-        run: |
-          test "$(uname -m)" = aarch64
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          ./scripts/validate-repository.sh
-          df -h .
-          free -h
-
-      - name: Set up pinned BuildKit
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+  publish:
+    if: github.ref == 'refs/heads/master' && inputs.publish_candidate
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    environment: inference-image-build
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          driver: docker-container
-          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec
-
-      - name: Build locally and check the non-serving image
+          persist-credentials: false
+      - name: Install OCI transport
         run: |
-          image="tp3-local:sha-${GITHUB_SHA:0:12}"
-          docker buildx build --platform linux/arm64 --load --progress plain \
-            --tag "$image" -f images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/Dockerfile .
-          test "$(docker image inspect "$image" --format '{{.Architecture}}')" = arm64
-          docker run --rm --network none "$image"
-          docker run --rm --network none "$image" python3 -B /opt/ds41f/check-tp3-launch.py \
-            --check /opt/ds41f/recipe/tensorfold --runtime /srv/ds41f-tensorfold
-          docker image inspect "$image" --format '{{.Id}} {{.Size}}'
-          df -h .
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo
+      - uses: ./.github/actions/flash-1214
+        with:
+          export_oci: 'true'
+
+      - name: Log in after offline verification
+        uses: docker/login-action@65b78e6e13532edd9afa3aa52ac7964289d1a9c1 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the verified candidate by SHA
+        env:
+          PUBLISH_CANDIDATE: ${{ inputs.publish_candidate }}
+        run: bash .github/actions/flash-1214/publish.sh
+
+      - name: Upload BuildKit metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: build-metadata-${{ github.sha }}
+          path: ${{ runner.temp }}/build-metadata.json
+          if-no-files-found: error
+          retention-days: 90
