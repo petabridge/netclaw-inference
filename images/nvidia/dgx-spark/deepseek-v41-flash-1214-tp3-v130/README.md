@@ -66,8 +66,8 @@ In each test container use the mounted lab wrapper and topology. Supply
 `RANK` as 0, 1 or 2. Omit `--run` to inspect arguments without executing.
 
 ```bash
-python3 -B /run/qualification/launch-switchless.py \
-  --config /run/qualification/cluster.json \
+python3 /opt/ds41f/petabridge/launch-switchless.py \
+  --config /etc/ds41f/cluster.json \
   --variant pb-1214-v130-p3m-pc3 --rank "${RANK:?}" --run
 ```
 
