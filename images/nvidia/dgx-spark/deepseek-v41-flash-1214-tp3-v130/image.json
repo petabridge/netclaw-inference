@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../schemas/image.schema.json",
+  "schema_version": 1,
+  "id": "tensorfold-deepseek-v4-1-flash-1214-v130-gb10",
+  "description": "DeepSeek Flash 1214 with TensorFold TP3 1.3.0 and the local 1214 source port for three NVIDIA DGX Sparks",
+  "vendor": "nvidia",
+  "hardware_family": "dgx-spark",
+  "platform": "linux/arm64",
+  "registry_repository": "petabridge/tensorfold-deepseek-v4-1-flash-1214-v130-gb10",
+  "build_enabled": false,
+  "disabled_reason": "Pending ARM64 image verification and coordinated TP3 qualification. No serving by default.",
+  "context": ".",
+  "dockerfile": "images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/Dockerfile"
+}

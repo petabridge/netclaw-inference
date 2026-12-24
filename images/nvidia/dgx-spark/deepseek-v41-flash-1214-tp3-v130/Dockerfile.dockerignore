@@ -1,0 +1,11 @@
+**
+!scripts/port-tp3-v130.py
+!scripts/tp3_v130_*.py
+!scripts/check-tp3-launch.py
+!scripts/check-tp3-launch-profile.json
+!images/nvidia/dgx-spark/deepseek-v41-flash-1017-tensorfold/apt-snapshot-install.sh
+!images/nvidia/dgx-spark/deepseek-v41-flash-1017-tensorfold/pb1/make_recipe.py
+!images/nvidia/dgx-spark/deepseek-v41-flash-1017-tensorfold/pb1/overlay/**/*.zig
+!images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/check.py
+!images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/prepare.py
+!images/nvidia/dgx-spark/deepseek-v41-flash-1214-tp3-v130/dependency.lock.json
